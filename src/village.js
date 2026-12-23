@@ -441,6 +441,7 @@ export class ChristmasVillage {
       [-7.9, -0.5], [8.2, -0.8], [-4.5, -10.2], [4.6, -10.4]
     ];
 
+    this.miniTrees = [];
     miniSpots.forEach(([x, z], i) => {
       const t = new THREE.Group();
       const y = getSnowGroundHeight(x, z);
@@ -485,6 +486,7 @@ export class ChristmasVillage {
 
       t.position.set(x, y - 0.05, z);
       this.group.add(t);
+      this.miniTrees.push({ mesh: t, phase: i * 1.15 });
     });
   }
 
@@ -497,25 +499,34 @@ export class ChristmasVillage {
       s.group.rotation.y += delta * 0.25;
     });
 
-    // Update each house's windows, stars, and spill lights
-    this.houses.forEach((h) => {
+    // Gentle lively breeze sway on decorated mini pines
+    if (this.miniTrees) {
+      this.miniTrees.forEach((mt) => {
+        mt.mesh.rotation.z = Math.sin(this.time * 1.35 + mt.phase) * 0.036;
+        mt.mesh.rotation.x = Math.cos(this.time * 0.95 + mt.phase) * 0.02;
+      });
+    }
+
+    // Update each house's windows (with cozy fireplace flicker), stars, and spill lights
+    this.houses.forEach((h, hIdx) => {
       const amt = h.litAmount;
-      h.windowMats.forEach((m) => {
-        m.emissiveIntensity = amt * (2.1 + Math.sin(this.time * 1.6 + amt * 4) * 0.14);
+      h.windowMats.forEach((m, wIdx) => {
+        const hearth = 1 + 0.09 * Math.sin(this.time * 4.2 + hIdx * 1.7 + wIdx * 2.3) + 0.05 * Math.cos(this.time * 7.1 + wIdx);
+        m.emissiveIntensity = amt * 2.25 * hearth;
         m.color.setHex(amt > 0.1 ? 0xfff0cc : 0x121620);
       });
       h.starRefs.forEach((sr) => {
-        sr.mat.emissiveIntensity = amt * (2.6 + Math.sin(this.time * 2.4) * 0.35);
+        sr.mat.emissiveIntensity = amt * (2.7 + Math.sin(this.time * 2.8 + hIdx) * 0.48);
       });
-      h.light.intensity = amt * 12.5;
+      h.light.intensity = amt * (12.8 + Math.sin(this.time * 3.1 + hIdx) * 0.9);
     });
 
-    // Update twinkling fairy bulbs with smooth wave reveal
-    this.twinkleBulbs.forEach((tb) => {
+    // Update twinkling fairy bulbs with lively chasing wave
+    this.twinkleBulbs.forEach((tb, idx) => {
       const house = this.houses[tb.houseIdx];
       const prog = house ? house.bulbProgress : 0;
-      const tw = 0.72 + 0.38 * Math.sin(this.time * 3.8 + tb.phase);
-      tb.mat.emissiveIntensity = prog * tw * 2.8;
+      const chase = Math.pow(0.5 + 0.5 * Math.sin(this.time * 4.6 - idx * 0.45 + tb.phase), 1.4);
+      tb.mat.emissiveIntensity = prog * (1.2 + chase * 2.4);
     });
 
     // Update lampposts

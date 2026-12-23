@@ -1,5 +1,7 @@
 import { ChristmasScene } from './scene.js';
 import { sound } from './christmasAudio.js';
+import { NewYearExperience } from './newYearUI.js';
+import { nySound } from './newYearAudio.js';
 import { getSenderName, triggerHaptic } from './utils.js';
 import { ShareManager } from './share.js';
 import confetti from 'canvas-confetti';
@@ -13,16 +15,40 @@ const CHRISTMAS_QUOTES = [
 
 class App {
   constructor() {
-    this.stage = 'INTRO'; // INTRO, PLAYING, WISH, EXPLORE
+    this.mode = 'HUB'; // HUB | CHRISTMAS | NEWYEAR
+    this.xmasStage = 'INTRO'; // INTRO | PLAYING | WISH | EXPLORE
     this.senderName = getSenderName() || 'Someone';
     this.quoteIdx = 0;
     this.lastTime = performance.now();
     this.autoFireworkTimer = null;
+    this.xmasScene = null;
+    this.xmasRafId = null;
 
     this.dom = {
-      canvasContainer: document.getElementById('canvas-container'),
+      // Shared top bar
+      homeBtn: document.getElementById('home-btn'),
+      musicSwitchBtn: document.getElementById('music-switch-btn'),
+      musicLabel: document.getElementById('music-label'),
+      soundToggle: document.getElementById('sound-toggle'),
+      soundIconMuted: document.getElementById('sound-icon-muted'),
+      soundIconPlaying: document.getElementById('sound-icon-playing'),
+      toast: document.getElementById('toast'),
+
+      // Loading + Opening + 2-Box Hub
       loadingScreen: document.getElementById('loading-screen'),
       progressBar: document.getElementById('progress-bar'),
+      hubScreen: document.getElementById('hub-screen'),
+      hubCanvas: document.getElementById('hub-stars'),
+      openStep: document.getElementById('open-step'),
+      openBtn: document.getElementById('open-btn'),
+      openSenderPill: document.getElementById('open-sender-pill'),
+      chooseStep: document.getElementById('choose-step'),
+      boxChristmas: document.getElementById('box-christmas'),
+      boxNewYear: document.getElementById('box-newyear'),
+
+      // Christmas Experience
+      xmasWrap: document.getElementById('xmas-wrap'),
+      canvasContainer: document.getElementById('canvas-container'),
       startScreen: document.getElementById('start-screen'),
       startSenderTitle: document.getElementById('start-sender-title'),
       startBtn: document.getElementById('start-btn'),
@@ -34,6 +60,7 @@ class App {
       wishQuote: document.getElementById('wish-quote'),
       nextQuoteBtn: document.getElementById('next-quote-btn'),
       wishSenderBadge: document.getElementById('wish-sender-badge'),
+      xmasToNewYearBtn: document.getElementById('xmas-to-newyear-btn'),
       shareBtn: document.getElementById('share-btn'),
       exploreBtn: document.getElementById('explore-btn'),
       replayBtn: document.getElementById('replay-btn'),
@@ -45,12 +72,28 @@ class App {
       exploreFireworksBtn: document.getElementById('explore-fireworks-btn'),
       exploreSnowBtn: document.getElementById('explore-snow-btn'),
       backToWishBtn: document.getElementById('back-to-wish-btn'),
-      soundToggle: document.getElementById('sound-toggle'),
-      soundIconMuted: document.getElementById('sound-icon-muted'),
-      soundIconPlaying: document.getElementById('sound-icon-playing'),
-      musicSwitchBtn: document.getElementById('music-switch-btn'),
-      musicLabel: document.getElementById('music-label'),
-      toast: document.getElementById('toast')
+
+      // New Year Experience ("Beyond the Last Sunset")
+      nyOverlay: document.getElementById('ny-overlay'),
+      nyCanvas: document.getElementById('ny-canvas'),
+      nyFlash: document.getElementById('ny-flash'),
+      nyDots: document.querySelectorAll('.ny-dot'),
+      nyChapterLabel: document.getElementById('ny-chapter-label'),
+      nyStoryPanel: document.getElementById('ny-story-panel'),
+      nyHeroYear: document.getElementById('ny-hero-year'),
+      nyLines: document.getElementById('ny-lines'),
+      nyNextBtn: document.getElementById('ny-next-btn'),
+      nyWishPanel: document.getElementById('ny-wish-panel'),
+      nyWishInput: document.getElementById('ny-wish-input'),
+      nyWishChips: document.getElementById('ny-wish-chips'),
+      nyPlantBtn: document.getElementById('ny-plant-btn'),
+      nyWishStatus: document.getElementById('ny-wish-status'),
+      nyToFinaleBtn: document.getElementById('ny-to-finale-btn'),
+      nyFinalePanel: document.getElementById('ny-finale-panel'),
+      nyFinaleSender: document.getElementById('ny-finale-sender'),
+      nyShareBtn: document.getElementById('ny-share-btn'),
+      nyToChristmasBtn: document.getElementById('ny-to-christmas-btn'),
+      nyReplayBtn: document.getElementById('ny-replay-btn')
     };
 
     this.init();
@@ -58,46 +101,88 @@ class App {
 
   async init() {
     this.shareManager = new ShareManager();
+    this.startHubStarfield();
 
-    // Update personalized sender greeting
+    // Personalize greetings
     if (this.senderName && this.senderName !== 'Someone') {
+      this.dom.openSenderPill.textContent = `${this.senderName} sent you a festive gift`;
       this.dom.startSenderTitle.textContent = `${this.senderName} sent you a Christmas gift`;
       this.dom.wishSenderBadge.textContent = `Sent with warmth & belief in you by ${this.senderName}`;
-      document.title = `${this.senderName} sent you a Christmas gift`;
+      document.title = `${this.senderName} sent you a Christmas & 2027 gift`;
     } else {
+      this.dom.openSenderPill.textContent = 'A special holiday gift awaits you';
       this.dom.startSenderTitle.textContent = 'Someone sent you a Christmas gift';
       this.dom.wishSenderBadge.textContent = 'Wishing you a magical season ahead';
-      document.title = 'Merry Christmas & Happy New Year 2027';
+      document.title = 'Season’s Magic · Christmas & 2027';
     }
-
     this.dom.wishQuote.textContent = CHRISTMAS_QUOTES[0];
 
-    this.scene = new ChristmasScene(this.dom.canvasContainer, {
-      onStarClick: () => this.beginExperience(),
-      onPhase: (idx, text) => this.updateChapter(idx, text),
-      onComplete: () => this.showWishScreen(),
-      onGift: (blessing) => {
-        confetti({ particleCount: 40, spread: 58, origin: { y: 0.65 }, colors: ['#ffd166', '#ff4d6d', '#52b788', '#ffffff'] });
-        this.showToast(blessing);
-        triggerHaptic(18);
-      },
-      onSnowman: () => {
-        this.showToast('Warm winter smiles from the snow!');
-        triggerHaptic(14);
-      }
+    this.nyExp = new NewYearExperience(this.dom, {
+      senderName: this.senderName,
+      onOpenShare: () => this.shareManager.show(),
+      onSwitchChristmas: () => this.launchChristmas(),
+      onToast: (msg) => this.showToast(msg)
     });
 
-    await sound.init();
+    await Promise.all([sound.init(), nySound.init()]);
     this.bindEvents();
-    this.animate();
     await this.finishLoading();
+  }
+
+  // Soft twinkling starfield canvas behind the Open & Two-Box Gateway
+  startHubStarfield() {
+    const canvas = this.dom.hubCanvas;
+    const ctx = canvas.getContext('2d');
+    const stars = [];
+    const resize = () => {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    };
+    resize();
+    window.addEventListener('resize', resize);
+
+    for (let i = 0; i < 160; i++) {
+      stars.push({
+        x: Math.random(),
+        y: Math.random(),
+        r: 0.6 + Math.random() * 1.9,
+        sp: 0.00025 + Math.random() * 0.0005,
+        ph: Math.random() * Math.PI * 2,
+        warm: Math.random() > 0.62
+      });
+    }
+
+    const draw = (t) => {
+      if (this.mode === 'HUB') {
+        const w = canvas.width;
+        const h = canvas.height;
+        const grad = ctx.createRadialGradient(w * 0.5, h * 0.35, 0, w * 0.5, h * 0.5, Math.max(w, h) * 0.85);
+        grad.addColorStop(0, '#141936');
+        grad.addColorStop(0.55, '#070a18');
+        grad.addColorStop(1, '#010205');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, w, h);
+
+        stars.forEach((s) => {
+          s.y -= s.sp;
+          if (s.y < -0.02) { s.y = 1.02; s.x = Math.random(); }
+          const a = 0.35 + 0.65 * Math.sin(t * 0.002 + s.ph);
+          ctx.fillStyle = s.warm ? `rgba(255,228,165,${a})` : `rgba(220,235,255,${a})`;
+          ctx.beginPath();
+          ctx.arc(s.x * w, s.y * h, s.r, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      }
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
   }
 
   finishLoading() {
     let p = 0;
     return new Promise((resolve) => {
       const iv = setInterval(() => {
-        p = Math.min(100, p + 18);
+        p = Math.min(100, p + 22);
         this.dom.progressBar.style.width = `${p}%`;
         if (p >= 100) {
           clearInterval(iv);
@@ -105,27 +190,47 @@ class App {
             this.dom.loadingScreen.classList.add('fade-out');
             setTimeout(() => {
               this.dom.loadingScreen.style.display = 'none';
-              this.dom.startScreen.classList.remove('hidden');
-              requestAnimationFrame(() => this.dom.startScreen.classList.add('visible'));
+              this.dom.hubScreen.classList.remove('hidden');
+              requestAnimationFrame(() => this.dom.hubScreen.classList.add('visible'));
               resolve();
-            }, 650);
-          }, 260);
+            }, 520);
+          }, 220);
         }
-      }, 55);
+      }, 45);
     });
   }
 
   bindEvents() {
-    this.dom.startBtn.addEventListener('click', () => this.beginExperience());
-
-    this.dom.skipBtn.addEventListener('click', () => {
-      sound.unlock();
-      this.scene.jumpToFinale();
+    // STEP 1: "Open" reveals the two magical boxes (Christmas & New Year 2027)
+    this.dom.openBtn.addEventListener('click', async () => {
+      await Promise.all([sound.unlock(), nySound.unlock()]);
+      triggerHaptic(18);
+      this.dom.openStep.classList.add('fade-out');
+      setTimeout(() => {
+        this.dom.openStep.classList.add('hidden');
+        this.dom.chooseStep.classList.remove('hidden');
+        requestAnimationFrame(() => this.dom.chooseStep.classList.add('visible'));
+      }, 420);
     });
 
-    this.dom.soundToggle.addEventListener('click', () => {
-      sound.unlock();
-      const muted = sound.toggleMute();
+    // STEP 2: Two Gift Boxes
+    this.dom.boxChristmas.addEventListener('click', () => {
+      triggerHaptic(22);
+      this.launchChristmas();
+    });
+    this.dom.boxNewYear.addEventListener('click', () => {
+      triggerHaptic(22);
+      this.launchNewYear();
+    });
+
+    // Shared Home & Audio controls
+    this.dom.homeBtn.addEventListener('click', () => this.returnToHub());
+
+    this.dom.soundToggle.addEventListener('click', async () => {
+      await Promise.all([sound.unlock(), nySound.unlock()]);
+      const muted = this.mode === 'NEWYEAR' ? nySound.toggleMute() : sound.toggleMute();
+      sound.setMuted(muted);
+      nySound.setMuted(muted);
       this.updateSoundIcon(muted);
     });
 
@@ -137,6 +242,13 @@ class App {
       triggerHaptic(12);
     });
 
+    // Christmas controls
+    this.dom.startBtn.addEventListener('click', () => this.beginChristmasShow());
+    this.dom.skipBtn.addEventListener('click', () => {
+      sound.unlock();
+      this.xmasScene?.jumpToFinale();
+    });
+
     this.dom.nextQuoteBtn.addEventListener('click', () => {
       this.quoteIdx = (this.quoteIdx + 1) % CHRISTMAS_QUOTES.length;
       this.dom.wishQuote.style.opacity = '0';
@@ -146,19 +258,21 @@ class App {
       }, 220);
     });
 
+    this.dom.xmasToNewYearBtn.addEventListener('click', () => this.launchNewYear());
     this.dom.shareBtn.addEventListener('click', () => this.shareManager.show());
 
     const callSanta = () => {
-      this.scene.callSantaAgain();
+      this.xmasScene?.callSantaAgain();
       this.showToast('Sleigh bells in the distance — look up!');
       triggerHaptic(16);
     };
     const launchSky = () => {
-      this.scene.launchSalvo();
+      this.xmasScene?.launchSalvo();
       triggerHaptic(16);
     };
     const toggleSnow = () => {
-      const heavy = this.scene.toggleHeavySnow();
+      if (!this.xmasScene) return;
+      const heavy = this.xmasScene.toggleHeavySnow();
       this.showToast(heavy ? 'Snowfall: Cozy Blizzard' : 'Snowfall: Gentle Flurries');
     };
 
@@ -169,14 +283,106 @@ class App {
     this.dom.toggleSnowBtn.addEventListener('click', toggleSnow);
     this.dom.exploreSnowBtn.addEventListener('click', toggleSnow);
 
-    this.dom.exploreBtn.addEventListener('click', () => this.enterExplore());
-    this.dom.backToWishBtn.addEventListener('click', () => this.exitExplore());
-    this.dom.replayBtn.addEventListener('click', () => this.replay());
+    this.dom.exploreBtn.addEventListener('click', () => this.enterChristmasExplore());
+    this.dom.backToWishBtn.addEventListener('click', () => this.exitChristmasExplore());
+    this.dom.replayBtn.addEventListener('click', () => this.replayChristmas());
   }
 
-  async beginExperience() {
-    if (this.stage === 'PLAYING') return;
-    this.stage = 'PLAYING';
+  returnToHub() {
+    this.stopChristmas();
+    this.nyExp.stop();
+    this.mode = 'HUB';
+
+    this.dom.homeBtn.classList.add('hidden');
+    this.dom.musicSwitchBtn.classList.add('hidden');
+    this.dom.hubScreen.classList.remove('hidden');
+    this.dom.openStep.classList.add('hidden');
+    this.dom.chooseStep.classList.remove('hidden');
+    requestAnimationFrame(() => {
+      this.dom.hubScreen.classList.add('visible');
+      this.dom.chooseStep.classList.add('visible');
+    });
+  }
+
+  launchChristmas() {
+    this.nyExp.stop();
+    this.stopChristmas();
+    this.mode = 'CHRISTMAS';
+    this.xmasStage = 'INTRO';
+
+    this.dom.hubScreen.classList.remove('visible');
+    setTimeout(() => this.dom.hubScreen.classList.add('hidden'), 420);
+
+    this.dom.xmasWrap.classList.remove('hidden');
+    this.dom.homeBtn.classList.remove('hidden');
+    this.dom.musicSwitchBtn.classList.remove('hidden');
+    this.dom.startScreen.classList.remove('hidden');
+    this.dom.storyHud.classList.add('hidden');
+    this.dom.wishScreen.classList.add('hidden');
+    this.dom.wishScreen.classList.remove('visible');
+    this.dom.exploreHud.classList.add('hidden');
+    this.dom.exploreHud.classList.remove('visible');
+    requestAnimationFrame(() => this.dom.startScreen.classList.add('visible'));
+
+    this.xmasScene = new ChristmasScene(this.dom.canvasContainer, {
+      onStarClick: () => this.beginChristmasShow(),
+      onPhase: (idx, text) => this.updateXmasChapter(idx, text),
+      onComplete: () => this.showXmasWishScreen(),
+      onGift: (blessing) => {
+        confetti({ particleCount: 40, spread: 58, origin: { y: 0.65 }, colors: ['#ffd166', '#ff4d6d', '#52b788', '#ffffff'] });
+        this.showToast(blessing);
+        triggerHaptic(18);
+      },
+      onSnowman: () => {
+        this.showToast('Warm winter smiles from the snow!');
+        triggerHaptic(14);
+      }
+    });
+
+    this.lastTime = performance.now();
+    const loop = () => {
+      if (this.mode !== 'CHRISTMAS' || !this.xmasScene) return;
+      this.xmasRafId = requestAnimationFrame(loop);
+      const now = performance.now();
+      const dt = Math.min((now - this.lastTime) / 1000, 0.08);
+      this.lastTime = now;
+      this.xmasScene.update(dt);
+    };
+    this.xmasRafId = requestAnimationFrame(loop);
+  }
+
+  stopChristmas() {
+    if (this.xmasRafId) {
+      cancelAnimationFrame(this.xmasRafId);
+      this.xmasRafId = null;
+    }
+    if (this.autoFireworkTimer) {
+      clearInterval(this.autoFireworkTimer);
+      this.autoFireworkTimer = null;
+    }
+    sound.stopMusic();
+    if (this.xmasScene) {
+      this.xmasScene.dispose();
+      this.xmasScene = null;
+    }
+    this.dom.xmasWrap.classList.add('hidden');
+  }
+
+  launchNewYear() {
+    this.stopChristmas();
+    this.mode = 'NEWYEAR';
+
+    this.dom.hubScreen.classList.remove('visible');
+    setTimeout(() => this.dom.hubScreen.classList.add('hidden'), 420);
+
+    this.dom.homeBtn.classList.remove('hidden');
+    this.dom.musicSwitchBtn.classList.add('hidden');
+    this.nyExp.start();
+  }
+
+  async beginChristmasShow() {
+    if (this.xmasStage === 'PLAYING') return;
+    this.xmasStage = 'PLAYING';
     await sound.unlock();
     sound.startWinterWind();
     sound.startMusic();
@@ -189,10 +395,10 @@ class App {
       requestAnimationFrame(() => this.dom.storyHud.classList.add('visible'));
     }, 450);
 
-    this.scene.startCinematicShow();
+    this.xmasScene?.startCinematicShow();
   }
 
-  updateChapter(idx, text) {
+  updateXmasChapter(idx, text) {
     this.dom.storyCaption.style.opacity = '0';
     setTimeout(() => {
       this.dom.storyCaption.textContent = text;
@@ -205,9 +411,9 @@ class App {
     });
   }
 
-  showWishScreen() {
-    if (this.stage === 'WISH') return;
-    this.stage = 'WISH';
+  showXmasWishScreen() {
+    if (this.xmasStage === 'WISH') return;
+    this.xmasStage = 'WISH';
 
     this.dom.storyHud.classList.remove('visible');
     setTimeout(() => this.dom.storyHud.classList.add('hidden'), 450);
@@ -224,44 +430,44 @@ class App {
 
     if (this.autoFireworkTimer) clearInterval(this.autoFireworkTimer);
     this.autoFireworkTimer = setInterval(() => {
-      if (this.stage === 'WISH') {
+      if (this.mode === 'CHRISTMAS' && this.xmasStage === 'WISH' && this.xmasScene) {
         const x = (Math.random() - 0.5) * 26;
-        this.scene.fireworks.launch(x, 14 + Math.random() * 6, -20 - Math.random() * 6);
+        this.xmasScene.fireworks.launch(x, 14 + Math.random() * 6, -20 - Math.random() * 6);
       }
     }, 4200);
   }
 
-  enterExplore() {
-    this.stage = 'EXPLORE';
+  enterChristmasExplore() {
+    this.xmasStage = 'EXPLORE';
     this.dom.wishScreen.classList.remove('visible');
     setTimeout(() => {
       this.dom.wishScreen.classList.add('hidden');
       this.dom.exploreHud.classList.remove('hidden');
       requestAnimationFrame(() => this.dom.exploreHud.classList.add('visible'));
     }, 350);
-    this.scene.enableFreeRoam();
+    this.xmasScene?.enableFreeRoam();
   }
 
-  exitExplore() {
-    this.stage = 'WISH';
+  exitChristmasExplore() {
+    this.xmasStage = 'WISH';
     this.dom.exploreHud.classList.remove('visible');
     setTimeout(() => {
       this.dom.exploreHud.classList.add('hidden');
       this.dom.wishScreen.classList.remove('hidden');
       requestAnimationFrame(() => this.dom.wishScreen.classList.add('visible'));
     }, 350);
-    this.scene.disableFreeRoam();
+    this.xmasScene?.disableFreeRoam();
   }
 
-  replay() {
+  replayChristmas() {
     if (this.autoFireworkTimer) clearInterval(this.autoFireworkTimer);
     this.dom.wishScreen.classList.remove('visible');
     setTimeout(() => {
       this.dom.wishScreen.classList.add('hidden');
-      this.stage = 'PLAYING';
+      this.xmasStage = 'PLAYING';
       this.dom.storyHud.classList.remove('hidden');
       requestAnimationFrame(() => this.dom.storyHud.classList.add('visible'));
-      this.scene.startCinematicShow();
+      this.xmasScene?.startCinematicShow();
     }, 380);
   }
 
@@ -277,14 +483,6 @@ class App {
     this.dom.toast.classList.add('show');
     clearTimeout(this.toastTimer);
     this.toastTimer = setTimeout(() => this.dom.toast.classList.remove('show'), 2800);
-  }
-
-  animate() {
-    requestAnimationFrame(() => this.animate());
-    const now = performance.now();
-    const delta = Math.min((now - this.lastTime) / 1000, 0.08);
-    this.lastTime = now;
-    if (this.scene) this.scene.update(delta);
   }
 }
 

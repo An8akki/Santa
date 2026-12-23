@@ -9,6 +9,7 @@ import gsap from 'gsap';
 import { SnowWorld } from './snowWorld.js';
 import { ChristmasVillage } from './village.js';
 import { SnowmenGroup } from './snowmen.js';
+import { ChristmasFamilies } from './christmasPeople.js';
 import { ChristmasTree } from './christmasTree.js';
 import { SantaSleigh } from './santaSleigh.js';
 import { FireworksManager } from './fireworks.js';
@@ -48,6 +49,7 @@ export class ChristmasScene {
     this.world = new SnowWorld(this.scene);
     this.village = new ChristmasVillage(this.scene);
     this.snowmen = new SnowmenGroup(this.scene);
+    this.families = new ChristmasFamilies(this.scene);
     this.tree = new ChristmasTree(this.scene);
     this.santa = new SantaSleigh(this.scene);
     this.fireworks = new FireworksManager(this.scene);
@@ -122,7 +124,8 @@ export class ChristmasScene {
   }
 
   initEvents() {
-    window.addEventListener('resize', () => this.onResize());
+    this._onResizeRef = () => this.onResize();
+    window.addEventListener('resize', this._onResizeRef);
 
     let downPos = { x: 0, y: 0 };
     this.renderer.domElement.addEventListener('pointerdown', (e) => {
@@ -397,6 +400,7 @@ export class ChristmasScene {
     this.world.update(delta);
     this.village.update(delta);
     this.snowmen.update(delta);
+    this.families.update(delta);
     this.tree.update(delta);
     this.santa.update(delta);
     this.fireworks.update(delta);
@@ -412,5 +416,15 @@ export class ChristmasScene {
     } else {
       this.renderer.render(this.scene, this.camera);
     }
+  }
+
+  dispose() {
+    if (this.masterTl) this.masterTl.kill();
+    window.removeEventListener('resize', this._onResizeRef);
+    if (this.renderer && this.renderer.domElement && this.renderer.domElement.parentNode) {
+      this.renderer.domElement.parentNode.removeChild(this.renderer.domElement);
+    }
+    this.controls.dispose();
+    this.renderer.dispose();
   }
 }

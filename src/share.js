@@ -78,7 +78,7 @@ export class ShareManager {
   getShareText() {
     const rawName = this.nameInput ? this.nameInput.value.trim() : 'Someone';
     const link = this.getGeneratedLink();
-    return `🎄✨ *${rawName} sent you a Christmas & New Year gift!* ✨❄️\n\nOpen this snowy winter night — watch the star awaken, the village glow, and Santa fly across the sky.\n\nTap to unwrap:\n👉 ${link}\n\n(Best with sound ON 🎧)`;
+    return `✨ *${rawName} sent you a Christmas & New Year 2027 gift!* ✨\n\nTap Open to choose between a magical snowy Christmas village and *Beyond the Last Sunset — A Journey to 2027*.\n\n👉 ${link}\n\n(Best with sound ON 🎧)`;
   }
 
   shareToWhatsApp() {

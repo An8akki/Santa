@@ -3,141 +3,260 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, user-scalable=no">
-  <meta name="theme-color" content="#010205">
+  <meta name="theme-color" content="#03050c">
 
-  <title>Merry Christmas & Happy New Year 2027</title>
-  <meta name="description" content="A snowy winter village lights up under a single star. Best experienced with sound on.">
+  <title>Beyond the Last Sunset · Christmas &amp; New Year 2027</title>
+  <meta name="description" content="Open your interactive holiday gift: choose between a magical Christmas winter village or Beyond the Last Sunset — a journey to 2027.">
 
   <meta property="og:type" content="website">
-  <meta property="og:title" content="Someone sent you a Christmas gift">
-  <meta property="og:description" content="Watch the star awaken, the village glow, and Santa cross the sky — best with sound on.">
+  <meta property="og:title" content="Someone sent you a Christmas &amp; 2027 gift">
+  <meta property="og:description" content="Tap Open to choose between Christmas Magic &amp; Beyond the Last Sunset (2027). Best with sound on.">
 
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="Someone sent you a Christmas gift">
-  <meta name="twitter:description" content="Watch the star awaken, the village glow, and Santa cross the sky — best with sound on.">
+  <meta name="twitter:title" content="Someone sent you a Christmas &amp; 2027 gift">
+  <meta name="twitter:description" content="Tap Open to choose between Christmas Magic &amp; Beyond the Last Sunset (2027).">
 
   <link rel="stylesheet" href="/src/style.css">
 </head>
 <body>
-  <div id="canvas-container"></div>
-  <div class="vignette-overlay"></div>
-
-  <!-- Persistent Top Bar -->
+  <!-- Shared Minimal Top Bar -->
   <header class="top-bar">
-    <button id="music-switch-btn" class="music-pill-btn" aria-label="Switch music" title="Try another carol">
-      <svg class="icon-sm" viewBox="0 0 24 24" aria-hidden="true">
-        <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>
-      </svg>
-      <span id="music-label">Silent Night · Music Box</span>
-      <span class="chev">▾</span>
+    <button id="home-btn" class="pill-btn hidden" aria-label="Back to gift boxes">
+      <span>‹ Home</span>
     </button>
 
-    <button id="sound-toggle" class="sound-btn" aria-label="Turn sound off" aria-pressed="true">
-      <svg id="sound-icon-playing" viewBox="0 0 24 24">
-        <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
-      </svg>
-      <svg id="sound-icon-muted" class="hidden" viewBox="0 0 24 24">
-        <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
-      </svg>
-    </button>
+    <div class="top-right">
+      <button id="music-switch-btn" class="music-pill-btn hidden" aria-label="Switch music" title="Try another carol">
+        <svg class="icon-sm" viewBox="0 0 24 24" aria-hidden="true">
+          <path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/>
+        </svg>
+        <span id="music-label">Silent Night · Music Box</span>
+        <span class="chev">▾</span>
+      </button>
+
+      <button id="sound-toggle" class="sound-btn" aria-label="Turn sound off" aria-pressed="true">
+        <svg id="sound-icon-playing" viewBox="0 0 24 24">
+          <path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3c0-1.77-1.02-3.29-2.5-4.03v8.05c1.48-.73 2.5-2.25 2.5-4.02zM14 3.23v2.06c2.89.86 5 3.54 5 6.71s-2.11 5.85-5 6.71v2.06c4.01-.91 7-4.49 7-8.77s-2.99-7.86-7-8.77z"/>
+        </svg>
+        <svg id="sound-icon-muted" class="hidden" viewBox="0 0 24 24">
+          <path d="M16.5 12c0-1.77-1.02-3.29-2.5-4.03v2.21l2.45 2.45c.03-.2.05-.41.05-.63zm2.5 0c0 .94-.2 1.82-.54 2.64l1.51 1.51C20.63 14.91 21 13.5 21 12c0-4.28-2.99-7.86-7-8.77v2.06c2.89.86 5 3.54 5 6.71zM4.27 3L3 4.27 7.73 9H3v6h4l5 5v-6.73l4.25 4.25c-.67.52-1.42.93-2.25 1.18v2.06c1.38-.31 2.63-.95 3.69-1.81L19.73 21 21 19.73l-9-9L4.27 3zM12 4L9.91 6.09 12 8.18V4z"/>
+        </svg>
+      </button>
+    </div>
   </header>
 
   <!-- Loading Screen -->
   <div id="loading-screen">
     <div class="star-loader" aria-hidden="true">
-      <svg width="44" height="44" viewBox="0 0 48 48">
+      <svg width="46" height="46" viewBox="0 0 48 48">
         <path d="M24 2 L28.5 18.5 L45 24 L28.5 29.5 L24 46 L19.5 29.5 L3 24 L19.5 18.5 Z" fill="#ffe6a3"/>
       </svg>
     </div>
-    <div class="loader-title">Preparing a quiet winter night…</div>
+    <div class="loader-title">Preparing your journey…</div>
     <div class="progress-track">
       <div id="progress-bar" class="progress-fill"></div>
     </div>
   </div>
 
-  <!-- Opening Pitch-Black Invitation -->
-  <div id="start-screen" class="hidden">
-    <div class="sender-pill">
-      <span class="spark-dot"></span>
-      <span id="start-sender-title">Someone sent you a Christmas gift</span>
-    </div>
-    <h1 class="start-title">In the silent dark,<br>a single star waits</h1>
-    <p class="start-subtitle">Tap the star above or the button below · best with sound on</p>
-    <button id="start-btn" class="open-gift-btn">
-      <span class="pulse-ring"></span>
-      <span>Begin the Magic</span>
-    </button>
-  </div>
+  <!-- OPENING GATEWAY: OPEN -> 2 MAGICAL BOXES -->
+  <section id="hub-screen" class="hidden">
+    <canvas id="hub-stars"></canvas>
+    <div class="hub-glow"></div>
 
-  <!-- Minimal Cinematic Story HUD -->
-  <div id="story-hud" class="hidden">
-    <div class="story-bottom">
-      <p id="story-caption" class="story-caption"></p>
-      <div class="story-meta">
-        <div class="chapter-dots" aria-hidden="true">
-          <span class="chapter-dot"></span>
-          <span class="chapter-dot"></span>
-          <span class="chapter-dot"></span>
-          <span class="chapter-dot"></span>
-          <span class="chapter-dot"></span>
+    <!-- Step 1: Open -->
+    <div id="open-step" class="hub-step">
+      <div class="sender-pill">
+        <span class="spark-dot"></span>
+        <span id="open-sender-pill">A special holiday gift awaits you</span>
+      </div>
+      <h1 class="hub-title">Two Worlds.<br>One Unforgettable Season.</h1>
+      <p class="hub-sub">Best experienced with sound on · tap below to unwrap</p>
+      <button id="open-btn" class="open-gift-btn">
+        <span class="pulse-ring"></span>
+        <span>Open</span>
+      </button>
+    </div>
+
+    <!-- Step 2: Two Gift Boxes (Christmas & New Year 2027) -->
+    <div id="choose-step" class="hub-step hidden">
+      <div class="season-eyebrow">Choose Your Journey</div>
+      <h2 class="choose-title">Which magic will you open first?</h2>
+
+      <div class="box-grid">
+        <button id="box-christmas" class="gift-portal-box box-christmas" type="button">
+          <div class="box-aurora box-aurora-xmas"></div>
+          <div class="box-ribbon"></div>
+          <div class="box-bow" aria-hidden="true">✦</div>
+          <span class="box-tag">Chapter I</span>
+          <h3 class="box-heading">Christmas</h3>
+          <p class="box-desc">A single star awakens a snowy village, glowing cottages, snowmen, a lively tree &amp; Santa across the sky.</p>
+          <span class="box-enter">Enter Christmas ›</span>
+        </button>
+
+        <button id="box-newyear" class="gift-portal-box box-newyear" type="button">
+          <div class="box-aurora box-aurora-ny"></div>
+          <div class="box-ribbon ribbon-gold"></div>
+          <div class="box-bow" aria-hidden="true">✧</div>
+          <span class="box-tag">Chapter II</span>
+          <h3 class="box-heading">New Year 2027</h3>
+          <p class="box-desc">Beyond the Last Sunset: memories of 2026, a cosmic portal, first sunrise &amp; an enchanted wishing garden.</p>
+          <span class="box-enter">Enter 2027 ›</span>
+        </button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ EXPERIENCE 1: CHRISTMAS WINTER VILLAGE ============ -->
+  <div id="xmas-wrap" class="hidden">
+    <div id="canvas-container"></div>
+    <div class="vignette-overlay"></div>
+
+    <div id="start-screen" class="hidden">
+      <div class="sender-pill">
+        <span class="spark-dot"></span>
+        <span id="start-sender-title">Someone sent you a Christmas gift</span>
+      </div>
+      <h1 class="start-title">In the silent dark,<br>a single star waits</h1>
+      <p class="start-subtitle">Tap the star above or the button below · best with sound on</p>
+      <button id="start-btn" class="open-gift-btn">
+        <span class="pulse-ring"></span>
+        <span>Begin the Magic</span>
+      </button>
+    </div>
+
+    <div id="story-hud" class="hidden">
+      <div class="story-bottom">
+        <p id="story-caption" class="story-caption"></p>
+        <div class="story-meta">
+          <div class="chapter-dots" aria-hidden="true">
+            <span class="chapter-dot"></span>
+            <span class="chapter-dot"></span>
+            <span class="chapter-dot"></span>
+            <span class="chapter-dot"></span>
+            <span class="chapter-dot"></span>
+          </div>
+          <button id="skip-btn" class="skip-btn">Skip ›</button>
         </div>
-        <button id="skip-btn" class="skip-btn">Skip ›</button>
+      </div>
+    </div>
+
+    <div id="wish-screen" class="hidden">
+      <div class="wish-header">
+        <div class="season-eyebrow">Season’s Greetings</div>
+        <h2 class="main-title">Merry Christmas</h2>
+        <div class="newyear-sub">&amp; Happy New Year 2027</div>
+      </div>
+
+      <div class="wish-card">
+        <p id="wish-quote" class="wish-quote"></p>
+        <button id="next-quote-btn" class="quote-cycle-btn">Read another blessing</button>
+        <div id="wish-sender-badge" class="wish-sender-badge"></div>
+      </div>
+
+      <div class="wish-footer">
+        <div class="magic-toolbar">
+          <button id="call-santa-btn" class="chip-btn">Santa’s Sleigh</button>
+          <button id="launch-fireworks-btn" class="chip-btn">New Year Sky</button>
+          <button id="toggle-snow-btn" class="chip-btn">Snowfall</button>
+        </div>
+
+        <div class="primary-actions">
+          <button id="xmas-to-newyear-btn" class="primary-share-btn">Continue to New Year 2027 ›</button>
+          <div class="secondary-row">
+            <button id="explore-btn" class="ghost-btn">Walk Around</button>
+            <button id="share-btn" class="ghost-btn">Share Gift</button>
+            <button id="replay-btn" class="ghost-btn">Watch Again</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div id="explore-hud" class="hidden">
+      <div class="explore-tip">Drag to walk &amp; look around · tap gifts, snowmen, or the sky</div>
+      <div class="explore-bottom">
+        <div class="magic-toolbar">
+          <button id="explore-santa-btn" class="chip-btn">Call Santa</button>
+          <button id="explore-fireworks-btn" class="chip-btn">Fireworks</button>
+          <button id="explore-snow-btn" class="chip-btn">Snowfall</button>
+        </div>
+        <button id="back-to-wish-btn" class="primary-share-btn compact">Back to Wish</button>
       </div>
     </div>
   </div>
 
-  <!-- Grand Christmas & New Year Wish Card -->
-  <div id="wish-screen" class="hidden">
-    <div class="wish-header">
-      <div class="season-eyebrow">Season’s Greetings</div>
-      <h2 class="main-title">Merry Christmas</h2>
-      <div class="newyear-sub">&amp; Happy New Year 2027</div>
+  <!-- ============ EXPERIENCE 2: BEYOND THE LAST SUNSET (2027) ============ -->
+  <div id="ny-overlay" class="hidden">
+    <div id="ny-canvas"></div>
+    <div id="ny-flash"></div>
+    <div class="ny-vignette"></div>
+
+    <!-- Subtle top-center chapter indicator -->
+    <div class="ny-progress-wrap">
+      <div id="ny-chapter-label" class="ny-chapter-label">Memories of 2026</div>
+      <div class="ny-dots" aria-hidden="true">
+        <span class="ny-dot"></span><span class="ny-dot"></span><span class="ny-dot"></span><span class="ny-dot"></span>
+        <span class="ny-dot"></span><span class="ny-dot"></span><span class="ny-dot"></span><span class="ny-dot"></span>
+      </div>
     </div>
 
-    <div class="wish-card">
-      <p id="wish-quote" class="wish-quote"></p>
-      <button id="next-quote-btn" class="quote-cycle-btn">Read another blessing</button>
-      <div id="wish-sender-badge" class="wish-sender-badge"></div>
+    <!-- Narrative Story Panel (Scenes 1–6) -->
+    <div id="ny-story-panel" class="ny-story-panel hidden">
+      <div id="ny-hero-year" class="ny-hero-year hidden">2027</div>
+      <div id="ny-lines" class="ny-lines"></div>
+      <button id="ny-next-btn" class="ny-next-btn" type="button">Continue ›</button>
     </div>
 
-    <div class="wish-footer">
-      <div class="magic-toolbar">
-        <button id="call-santa-btn" class="chip-btn">Santa’s Sleigh</button>
-        <button id="launch-fireworks-btn" class="chip-btn">New Year Sky</button>
-        <button id="toggle-snow-btn" class="chip-btn">Snowfall</button>
+    <!-- Scene 7 — The Wishing Well -->
+    <div id="ny-wish-panel" class="ny-wish-panel hidden">
+      <div class="ny-wish-card">
+        <div class="season-eyebrow">The Wishing Well</div>
+        <h2 class="ny-wish-heading">Make a Wish for 2027</h2>
+        <p class="ny-wish-hint">Note your heart’s wish below, then toss a shimmering golden coin into the well.</p>
+        <input id="ny-wish-input" class="ny-wish-input" type="text" maxlength="100" placeholder="Write your wish for 2027...">
+        <div id="ny-wish-chips" class="ny-wish-chips"></div>
+        <div class="ny-wish-actions">
+          <button id="ny-plant-btn" class="open-gift-btn ny-plant-btn" type="button">TOSS A COIN</button>
+          <button id="ny-to-finale-btn" class="ghost-btn hidden" type="button">Enter the Celebration ›</button>
+        </div>
+        <p id="ny-wish-status" class="ny-wish-status"></p>
+      </div>
+    </div>
+
+    <!-- Final Scene — Happy New Year 2027 -->
+    <div id="ny-finale-panel" class="ny-finale-panel hidden">
+      <div class="ny-finale-top">
+        <div class="season-eyebrow">Beyond the Last Sunset</div>
+        <h2 class="ny-finale-title">Welcome, 2027</h2>
+        <p class="ny-finale-tagline">A NEW YEAR. A NEW GARDEN. A THOUSAND NEW POSSIBILITIES.</p>
       </div>
 
-      <div class="primary-actions">
-        <button id="share-btn" class="primary-share-btn">Add Your Name &amp; Share</button>
+      <div class="ny-finale-card">
+        <p class="ny-finale-blessing">
+          May your year bloom with happiness, peace, love and endless blessings.<br>
+          May every sunrise bring new hope, every challenge bring strength, and every little moment become a beautiful memory.
+        </p>
+        <div class="ny-finale-banner">Happy New Year 2027!</div>
+        <div id="ny-finale-sender" class="wish-sender-badge"></div>
+      </div>
+
+      <div class="ny-finale-actions">
+        <button id="ny-share-btn" class="primary-share-btn">Add Your Name &amp; Share</button>
         <div class="secondary-row">
-          <button id="explore-btn" class="ghost-btn">Walk Around</button>
-          <button id="replay-btn" class="ghost-btn">Watch Again</button>
+          <button id="ny-to-christmas-btn" class="ghost-btn">Visit Christmas</button>
+          <button id="ny-replay-btn" class="ghost-btn">Replay Journey</button>
         </div>
       </div>
     </div>
   </div>
 
-  <!-- Free Roam / Explore HUD -->
-  <div id="explore-hud" class="hidden">
-    <div class="explore-tip">Drag to walk &amp; look around · tap gifts, snowmen, or the sky</div>
-    <div class="explore-bottom">
-      <div class="magic-toolbar">
-        <button id="explore-santa-btn" class="chip-btn">Call Santa</button>
-        <button id="explore-fireworks-btn" class="chip-btn">Fireworks</button>
-        <button id="explore-snow-btn" class="chip-btn">Snowfall</button>
-      </div>
-      <button id="back-to-wish-btn" class="primary-share-btn compact">Back to Wish</button>
-    </div>
-  </div>
-
-  <!-- Share Modal -->
+  <!-- Shared Share Modal -->
   <div id="share-modal" class="hidden">
     <div class="modal-content">
       <button id="close-modal-btn" class="close-btn" aria-label="Close">✕</button>
       <div class="modal-header">
         <div class="modal-star" aria-hidden="true">✦</div>
-        <h3 class="modal-title">Share the Christmas Light</h3>
-        <p class="modal-desc">Add your name and send this snowy village &amp; Santa’s flight to someone you care about.</p>
+        <h3 class="modal-title">Share the Magic</h3>
+        <p class="modal-desc">Add your name and send both Christmas &amp; Beyond the Last Sunset (2027) to someone special.</p>
       </div>
 
       <div class="form-group">

@@ -83,8 +83,39 @@ export class ChristmasTree {
     this.createFairyLights();
     this.createStarTopper();
     this.createGifts();
+    this.createFairyDustMotes();
 
     this.scene.add(this.group);
+  }
+
+  createFairyDustMotes() {
+    const count = 140;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(count * 3);
+    this.moteData = [];
+    for (let i = 0; i < count; i++) {
+      const angle = Math.random() * Math.PI * 2;
+      const height = Math.random() * 10.2;
+      const radius = THREE.MathUtils.lerp(4.6, 0.85, height / 10.2) + Math.random() * 1.4;
+      pos[i * 3] = Math.cos(angle) * radius;
+      pos[i * 3 + 1] = height;
+      pos[i * 3 + 2] = Math.sin(angle) * radius;
+      this.moteData.push({ angle, height, radius, speed: 0.35 + Math.random() * 0.55, rise: 0.45 + Math.random() * 0.65, phase: Math.random() * Math.PI * 2 });
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    this.moteMat = new THREE.PointsMaterial({
+      size: 0.28,
+      map: createStarBurstSpriteTexture(),
+      color: 0xffe49c,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      fog: false
+    });
+    this.motes = new THREE.Points(geo, this.moteMat);
+    this.group.add(this.motes);
+    this.wiggleTimer = 2.6;
   }
 
   createPlazaBase() {
@@ -176,55 +207,94 @@ export class ChristmasTree {
   }
 
   createTreeFoliage() {
-    // Rich dark trunk
+    // Rich furrowed bark texture
+    const bc = document.createElement('canvas'); bc.width = 128; bc.height = 128;
+    const bCtx = bc.getContext('2d');
+    bCtx.fillStyle = '#3a2214'; bCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 70; i++) {
+      bCtx.fillStyle = i % 2 === 0 ? '#24130a' : '#523421';
+      bCtx.fillRect(Math.random() * 128, 0, 2 + Math.random() * 6, 128);
+    }
+    const barkTex = new THREE.CanvasTexture(bc);
+
+    // Rich spruce needle texture for lush realistic foliage
+    const pc = document.createElement('canvas'); pc.width = 256; pc.height = 256;
+    const pCtx = pc.getContext('2d');
+    pCtx.fillStyle = '#0e3226'; pCtx.fillRect(0, 0, 256, 256);
+    for (let i = 0; i < 1200; i++) {
+      pCtx.strokeStyle = i % 3 === 0 ? '#1d5e46' : i % 3 === 1 ? '#0c271d' : '#2a7558';
+      pCtx.lineWidth = 1.6;
+      const x = Math.random() * 256; const y = Math.random() * 256;
+      const ang = (Math.random() - 0.5) * 1.4;
+      pCtx.beginPath(); pCtx.moveTo(x, y); pCtx.lineTo(x + Math.sin(ang) * 12, y + Math.cos(ang) * 12); pCtx.stroke();
+    }
+    const pineTex = new THREE.CanvasTexture(pc);
+    pineTex.wrapS = pineTex.wrapT = THREE.RepeatWrapping;
+    pineTex.repeat.set(4, 2);
+
     const trunk = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.4, 0.58, 2.0, 10),
-      new THREE.MeshStandardMaterial({ color: 0x3b2416, roughness: 0.95 })
+      new THREE.CylinderGeometry(0.36, 0.62, 2.2, 12),
+      new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 })
     );
-    trunk.position.y = 1.0;
+    trunk.position.y = 1.1;
     trunk.castShadow = true;
     this.group.add(trunk);
 
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xeef5ff, roughness: 0.65, metalness: 0.04 });
-    const tiers = 10;
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xf2f7ff, roughness: 0.62, metalness: 0.05 });
+    const tiers = 11;
     this.tierData = [];
 
     for (let i = 0; i < tiers; i++) {
       const t = i / (tiers - 1);
-      const y = 1.85 + i * 0.72;
-      const r = THREE.MathUtils.lerp(3.45, 0.68, Math.pow(t, 0.92));
-      const h = THREE.MathUtils.lerp(1.9, 1.15, t);
-      const greenShade = new THREE.Color().setHSL(0.38 + (i % 2) * 0.015, 0.58, 0.14 + t * 0.05);
-      const boughMat = new THREE.MeshStandardMaterial({ color: greenShade, roughness: 0.82, metalness: 0.04 });
+      const y = 1.75 + i * 0.68;
+      const r = THREE.MathUtils.lerp(3.55, 0.62, Math.pow(t, 0.92));
+      const h = THREE.MathUtils.lerp(2.0, 1.15, t);
+      const tint = new THREE.Color().setHSL(0.39 + (i % 2) * 0.012, 0.42, 0.72 + t * 0.16);
+      const boughMat = new THREE.MeshStandardMaterial({ map: pineTex, color: tint, roughness: 0.82, metalness: 0.04 });
 
-      // Sculpted slightly scalloped radial branches
-      const geo = new THREE.ConeGeometry(r, h, 16, 2);
+      // Organic sculpted drooping spruce branches with multi-lobe silhouette
+      const geo = new THREE.ConeGeometry(r, h, 24, 3);
       const pos = geo.attributes.position;
       for (let v = 0; v < pos.count; v++) {
         const vx = pos.getX(v);
         const vy = pos.getY(v);
         const vz = pos.getZ(v);
-        if (vy < 0) {
+        if (vy < h * 0.36) {
           const ang = Math.atan2(vz, vx);
-          const scallop = 0.88 + 0.18 * Math.abs(Math.sin(ang * 4 + i * 0.9));
-          pos.setX(v, vx * scallop);
-          pos.setZ(v, vz * scallop);
-          pos.setY(v, vy - 0.12 * (scallop - 0.88));
+          const radial = Math.hypot(vx, vz);
+          if (radial > 0.06) {
+            const lobe = 0.8 + 0.28 * Math.pow(Math.abs(Math.sin(ang * (4 + (i % 2)) + i * 0.9)), 0.7);
+            const droop = (1 - (vy + h / 2) / h) * 0.28 * (lobe - 0.78);
+            pos.setX(v, vx * lobe);
+            pos.setZ(v, vz * lobe);
+            pos.setY(v, vy - droop);
+          }
         }
       }
       geo.computeVertexNormals();
 
       const cone = new THREE.Mesh(geo, boughMat);
       cone.position.y = y;
-      cone.rotation.y = i * 0.45;
+      cone.rotation.y = i * 0.48;
       cone.castShadow = true;
       cone.receiveShadow = true;
       this.group.add(cone);
 
-      // Soft snow-dusted fringe on each bough tier
-      const snowCap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.68, h * 0.34, 14), snowMat);
-      snowCap.position.y = y + h * 0.32;
-      snowCap.rotation.y = i * 0.45 + 0.2;
+      // Soft scalloped snow fringe resting on outer bough tips
+      const snowGeo = new THREE.ConeGeometry(r * 0.76, h * 0.34, 18, 2);
+      const sPos = snowGeo.attributes.position;
+      for (let v = 0; v < sPos.count; v++) {
+        const vx = sPos.getX(v); const vy = sPos.getY(v); const vz = sPos.getZ(v);
+        if (vy < h * 0.1) {
+          const ang = Math.atan2(vz, vx);
+          const lobe = 0.82 + 0.24 * Math.pow(Math.abs(Math.sin(ang * (4 + (i % 2)) + i * 0.9)), 0.75);
+          sPos.setX(v, vx * lobe); sPos.setZ(v, vz * lobe);
+        }
+      }
+      snowGeo.computeVertexNormals();
+      const snowCap = new THREE.Mesh(snowGeo, snowMat);
+      snowCap.position.y = y + h * 0.35;
+      snowCap.rotation.y = i * 0.48 + 0.08;
       this.group.add(snowCap);
 
       this.tierData.push({ y, r, h, t });
@@ -369,9 +439,54 @@ export class ChristmasTree {
   }
 
   createGifts() {
-    // 26 richly wrapped gift boxes surrounding the base of the tree!
-    const boxColors = [0xc9182b, 0x1b6b45, 0x265c9e, 0xd8a232, 0x7b2cbf, 0xe8e1d5, 0xe05780, 0x118ab2];
-    const ribbonColors = [0xffd166, 0xfff8e7, 0xc9182b, 0x52b788, 0xf77f00];
+    // Build rich patterned wrapping paper canvas textures (stripes, plaid, gold stars, polka dots!)
+    const makeWrapTex = (bg, accent, mode) => {
+      const c = document.createElement('canvas'); c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 128, 128);
+      ctx.fillStyle = accent; ctx.strokeStyle = accent;
+      if (mode === 0) { // diagonal gold stripes
+        ctx.lineWidth = 8;
+        for (let i = -128; i < 256; i += 24) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i + 128, 128); ctx.stroke();
+        }
+      } else if (mode === 1) { // tartan plaid
+        ctx.globalAlpha = 0.55;
+        for (let i = 0; i < 128; i += 32) { ctx.fillRect(i, 0, 8, 128); ctx.fillRect(0, i, 128, 8); }
+        ctx.globalAlpha = 1;
+      } else if (mode === 2) { // golden stars / sparkles
+        for (let y = 16; y < 128; y += 32) {
+          for (let x = 16; x < 128; x += 32) {
+            ctx.beginPath(); ctx.arc(x + ((y / 32) % 2) * 14, y, 4.5, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      } else { // classic candy pin-dots
+        for (let y = 12; y < 128; y += 22) {
+          for (let x = 12; x < 128; x += 22) {
+            ctx.fillRect(x - 2, y - 5, 4, 10); ctx.fillRect(x - 5, y - 2, 10, 4);
+          }
+        }
+      }
+      return new THREE.CanvasTexture(c);
+    };
+
+    const wraps = [
+      { bg: '#9e1928', acc: '#f4cf72', rib: 0xf7cf6d },
+      { bg: '#165a3c', acc: '#f3e5c3', rib: 0xd62839 },
+      { bg: '#1c4478', acc: '#d9ecff', rib: 0xffd166 },
+      { bg: '#d4a33b', acc: '#fff7de', rib: 0xa41623 },
+      { bg: '#5a2376', acc: '#f7c6e0', rib: 0xffe49c },
+      { bg: '#ede4d5', acc: '#b62432', rib: 0x165a3c },
+      { bg: '#b83c63', acc: '#ffe9b8', rib: 0xfff8e7 },
+      { bg: '#136d8a', acc: '#ffd97a', rib: 0xffffff }
+    ];
+    const wrapMats = wraps.map((w, i) => new THREE.MeshStandardMaterial({
+      map: makeWrapTex(w.bg, w.acc, i % 4),
+      roughness: 0.36,
+      metalness: i % 2 === 0 ? 0.32 : 0.16
+    }));
+    const tagMat = new THREE.MeshStandardMaterial({ color: 0xecd9bc, roughness: 0.78 });
+
     const giftBlessings = [
       'Courage for every new step ✨',
       'Joy that lingers all year long 🎄',
@@ -395,12 +510,9 @@ export class ChristmasTree {
       const h = 0.38 + Math.random() * 0.68;
       const d = 0.52 + Math.random() * 0.55;
 
-      const boxCol = boxColors[i % boxColors.length];
-      const ribCol = ribbonColors[(i * 2 + 1) % ribbonColors.length];
-
       const gg = new THREE.Group();
-      const boxMat = new THREE.MeshStandardMaterial({ color: boxCol, roughness: 0.42, metalness: 0.22 });
-      const ribMat = new THREE.MeshStandardMaterial({ color: ribCol, roughness: 0.28, metalness: 0.68 });
+      const boxMat = wrapMats[i % wrapMats.length];
+      const ribMat = new THREE.MeshStandardMaterial({ color: wraps[i % wraps.length].rib, roughness: 0.22, metalness: 0.72 });
 
       const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), boxMat);
       body.position.y = h / 2;
@@ -408,28 +520,43 @@ export class ChristmasTree {
       body.receiveShadow = true;
       gg.add(body);
 
-      // Lid slightly wider
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.11, d + 0.06), boxMat);
-      lid.position.y = h - 0.02;
+      // Overhanging fitted gift lid
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(w + 0.065, 0.12, d + 0.065), boxMat);
+      lid.position.y = h - 0.015;
       lid.castShadow = true;
       gg.add(lid);
 
-      // Cross ribbons
-      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, h + 0.06, 0.09), ribMat);
+      // Satin cross ribbons
+      const r1 = new THREE.Mesh(new THREE.BoxGeometry(w + 0.085, h + 0.06, 0.095), ribMat);
       r1.position.y = h / 2;
-      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.09, h + 0.06, d + 0.08), ribMat);
+      const r2 = new THREE.Mesh(new THREE.BoxGeometry(0.095, h + 0.06, d + 0.085), ribMat);
       r2.position.y = h / 2;
       gg.add(r1, r2);
 
-      // Sculpted bow loops on top
+      // Center satin bow knot + 4 sculpted loops + 2 ribbon tails
+      const knot = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 8), ribMat);
+      knot.position.y = h + 0.085;
+      gg.add(knot);
       for (let b = 0; b < 4; b++) {
-        const ba = (b / 4) * Math.PI * 2;
-        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.032, 6, 12), ribMat);
-        loop.position.set(Math.cos(ba) * 0.09, h + 0.09, Math.sin(ba) * 0.09);
+        const ba = (b / 4) * Math.PI * 2 + 0.3;
+        const loop = new THREE.Mesh(new THREE.TorusGeometry(0.115, 0.032, 7, 14), ribMat);
+        loop.position.set(Math.cos(ba) * 0.1, h + 0.105, Math.sin(ba) * 0.1);
         loop.rotation.y = -ba;
-        loop.rotation.z = 0.6;
+        loop.rotation.z = 0.62;
         gg.add(loop);
       }
+      [-1, 1].forEach((s) => {
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.24), ribMat);
+        tail.position.set(s * 0.075, h + 0.055, 0.16);
+        tail.rotation.y = s * 0.38;
+        gg.add(tail);
+      });
+
+      // Tiny kraft paper gift tag on lid corner
+      const tag = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.012, 0.1), tagMat);
+      tag.position.set(w * 0.26, h + 0.055, d * 0.24);
+      tag.rotation.y = 0.4;
+      gg.add(tag);
 
       const gx = Math.cos(angle) * dist;
       const gz = Math.sin(angle) * dist;
@@ -463,13 +590,46 @@ export class ChristmasTree {
   update(delta) {
     this.time += delta;
 
+    // Gentle breathing sway on the whole tree crown
+    this.group.rotation.z = Math.sin(this.time * 0.72) * 0.011;
+
     const p = this.lightProgress;
-    // Update fairy lights in a silky bottom-to-top spiral wave
-    this.fairyLights.forEach((fl) => {
+    // Update fairy lights in a silky bottom-to-top spiral wave with lively twinkle shimmer
+    this.fairyLights.forEach((fl, i) => {
       const lit = THREE.MathUtils.clamp((p - fl.t) * 9.0, 0, 1);
-      const twinkle = 0.72 + 0.38 * Math.sin(this.time * fl.speed + fl.phase);
-      fl.mat.emissiveIntensity = lit * twinkle * 3.1;
+      const wave = 0.55 + 0.55 * Math.sin(this.time * fl.speed + fl.phase + i * 0.12);
+      fl.mat.emissiveIntensity = lit * (1.1 + wave * 2.5);
     });
+
+    // Rising golden fairy-dust motes around the lit Christmas tree
+    if (this.motes && this.moteData) {
+      this.moteMat.opacity = THREE.MathUtils.clamp(p * 0.95, 0, 0.95);
+      const arr = this.motes.geometry.attributes.position.array;
+      for (let i = 0; i < this.moteData.length; i++) {
+        const m = this.moteData[i];
+        m.angle += m.speed * delta * 0.65;
+        m.height += m.rise * delta * 0.55;
+        if (m.height > 10.6) m.height = 0.3;
+        const r = m.radius * (1 - (m.height / 14) * 0.55) + Math.sin(this.time * 2 + m.phase) * 0.18;
+        arr[i * 3] = Math.cos(m.angle) * r;
+        arr[i * 3 + 1] = m.height;
+        arr[i * 3 + 2] = Math.sin(m.angle) * r;
+      }
+      this.motes.geometry.attributes.position.needsUpdate = true;
+    }
+
+    // Playful subtle gift wiggle inviting clicks once tree is lit
+    if (p > 0.85) {
+      this.wiggleTimer -= delta;
+      if (this.wiggleTimer <= 0) {
+        const idx = Math.floor(Math.random() * this.giftMeshes.length);
+        const g = this.giftMeshes[idx];
+        if (g && !g.bouncing) {
+          gsap.fromTo(g.group.rotation, { z: 0 }, { z: 0.08, duration: 0.1, yoyo: true, repeat: 3, ease: 'sine.inOut' });
+        }
+        this.wiggleTimer = 2.4 + Math.random() * 2.2;
+      }
+    }
 
     // Garland & ornaments gently come alive with the tree
     this.garlandMat.emissiveIntensity = p * 0.85;

@@ -494,91 +494,200 @@ export class SnowWorld {
   }
 
   createDistantMountains() {
-    // Snow-capped Alpine mountain silhouettes encircling the horizon
-    const group = new THREE.Group();
-    const mountainMat = new THREE.MeshStandardMaterial({
-      color: 0x1c283e,
-      roughness: 0.92,
-      metalness: 0.05
-    });
-    const capMat = new THREE.MeshStandardMaterial({
-      color: 0xc8daf0,
-      roughness: 0.75,
-      metalness: 0.05
-    });
+    // Continuous sculpted Alpine mountain range ring with jagged ridges & natural snowline vertex colors
+    const segAng = 168;
+    const segRad = 18;
+    const innerR = 46;
+    const outerR = 92;
+    const positions = [];
+    const colors = [];
+    const indices = [];
 
-    const count = 24;
-    for (let i = 0; i < count; i++) {
-      const angle = (i / count) * Math.PI * 2 + (Math.random() - 0.5) * 0.12;
-      const dist = 62 + Math.random() * 20;
-      const h = 16 + Math.random() * 24;
-      const r = 13 + Math.random() * 10;
+    const rockDark = new THREE.Color(0x162033);
+    const rockMid = new THREE.Color(0x2a3954);
+    const snowCol = new THREE.Color(0xdce8f8);
+    const snowBlue = new THREE.Color(0x9fb8db);
 
-      const mGroup = new THREE.Group();
-      const mMesh = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), mountainMat);
-      mMesh.position.y = h * 0.45;
-      mGroup.add(mMesh);
+    const ridgeH = (ang, rNorm) => {
+      // Arch smoothly from 0 at base to peak near rNorm=0.58 then taper down
+      const envelope = Math.pow(Math.sin(rNorm * Math.PI), 1.35);
+      const peaks =
+        Math.abs(Math.sin(ang * 5.0 + 0.4)) * 18.0 +
+        Math.abs(Math.cos(ang * 9.0 - 1.1)) * 11.5 +
+        Math.abs(Math.sin(ang * 17.0 + 2.3)) * 5.5 +
+        Math.sin(ang * 31.0 + rNorm * 6.0) * 2.2;
+      // Keep approach corridor lower slightly so sky feels expansive
+      const backBoost = 0.72 + 0.42 * Math.max(0, -Math.sin(ang));
+      return Math.max(0, (peaks * envelope * backBoost) - 1.2);
+    };
 
-      const capH = h * 0.4;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(r * 0.41, capH, 7), capMat);
-      cap.position.y = h * 0.7;
-      mGroup.add(cap);
+    for (let ir = 0; ir <= segRad; ir++) {
+      const rNorm = ir / segRad;
+      const r = THREE.MathUtils.lerp(innerR, outerR, rNorm);
+      for (let ia = 0; ia <= segAng; ia++) {
+        const ang = (ia / segAng) * Math.PI * 2;
+        const x = Math.cos(ang) * r;
+        const z = Math.sin(ang) * r;
+        const h = ridgeH(ang, rNorm);
+        positions.push(x, h - 0.8, z);
 
-      mGroup.position.set(Math.cos(angle) * dist, -1.0, Math.sin(angle) * dist);
-      mGroup.rotation.y = Math.random() * Math.PI;
-      group.add(mGroup);
+        // Snow line blends naturally with craggy rock crevices
+        const noise = 0.5 + 0.5 * Math.sin(ang * 23.0 + rNorm * 14.0);
+        const snowMask = THREE.MathUtils.smoothstep(h, 6.5 + noise * 4.5, 16.5 + noise * 3.5);
+        const baseRock = rockDark.clone().lerp(rockMid, noise * 0.7);
+        const peakSnow = snowBlue.clone().lerp(snowCol, 0.35 + 0.65 * noise);
+        const finalCol = baseRock.lerp(peakSnow, snowMask);
+        colors.push(finalCol.r, finalCol.g, finalCol.b);
+      }
     }
-    this.scene.add(group);
+
+    const row = segAng + 1;
+    for (let ir = 0; ir < segRad; ir++) {
+      for (let ia = 0; ia < segAng; ia++) {
+        const a = ir * row + ia;
+        const b = a + 1;
+        const c = (ir + 1) * row + ia;
+        const d = c + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+
+    const mat = new THREE.MeshStandardMaterial({
+      vertexColors: true,
+      roughness: 0.88,
+      metalness: 0.06,
+      flatShading: true
+    });
+    const range = new THREE.Mesh(geo, mat);
+    range.receiveShadow = true;
+    this.scene.add(range);
   }
 
   createBorderForest() {
-    // Clusters of snow-dusted pine trees framing the village & skyline
-    const trunkMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.95 });
-    const pineMat = new THREE.MeshStandardMaterial({ color: 0x123229, roughness: 0.85 });
-    const snowMat = new THREE.MeshStandardMaterial({ color: 0xe6effa, roughness: 0.7 });
+    // Procedural pine-needle & bark textures for realistic evergreen forest!
+    const barkCanvas = document.createElement('canvas');
+    barkCanvas.width = 128; barkCanvas.height = 128;
+    const bCtx = barkCanvas.getContext('2d');
+    bCtx.fillStyle = '#3a2618';
+    bCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 65; i++) {
+      bCtx.fillStyle = i % 2 === 0 ? '#27170e' : '#4f3624';
+      bCtx.fillRect(Math.random() * 128, 0, 2 + Math.random() * 5, 128);
+    }
+    const barkTex = new THREE.CanvasTexture(barkCanvas);
+    barkTex.wrapS = barkTex.wrapT = THREE.RepeatWrapping;
+
+    const pineCanvas = document.createElement('canvas');
+    pineCanvas.width = 128; pineCanvas.height = 128;
+    const pCtx = pineCanvas.getContext('2d');
+    pCtx.fillStyle = '#0f2e24';
+    pCtx.fillRect(0, 0, 128, 128);
+    for (let i = 0; i < 420; i++) {
+      pCtx.strokeStyle = i % 3 === 0 ? '#1e523f' : i % 3 === 1 ? '#0c261d' : '#2a664f';
+      pCtx.lineWidth = 1.4;
+      const x = Math.random() * 128; const y = Math.random() * 128;
+      const ang = (Math.random() - 0.5) * 1.4;
+      pCtx.beginPath(); pCtx.moveTo(x, y); pCtx.lineTo(x + Math.sin(ang) * 9, y + Math.cos(ang) * 9); pCtx.stroke();
+    }
+    const pineTex = new THREE.CanvasTexture(pineCanvas);
+    pineTex.wrapS = pineTex.wrapT = THREE.RepeatWrapping;
+    pineTex.repeat.set(3, 2);
+
+    const trunkMat = new THREE.MeshStandardMaterial({ map: barkTex, roughness: 0.94 });
+    const pineMat = new THREE.MeshStandardMaterial({ map: pineTex, roughness: 0.82, metalness: 0.04 });
+    const snowMat = new THREE.MeshStandardMaterial({ color: 0xecf4ff, roughness: 0.66, metalness: 0.05 });
+
+    // Pre-build reusable organic scalloped bough geometries (much faster + lush serrated spruce silhouette!)
+    const makeBoughGeo = (r, h, seed) => {
+      const g = new THREE.ConeGeometry(r, h, 14, 3);
+      const pos = g.attributes.position;
+      for (let i = 0; i < pos.count; i++) {
+        const vx = pos.getX(i);
+        const vy = pos.getY(i);
+        const vz = pos.getZ(i);
+        if (vy < h * 0.35) {
+          const ang = Math.atan2(vz, vx);
+          const radial = Math.hypot(vx, vz);
+          if (radial > 0.05) {
+            const lobe = 0.78 + 0.3 * Math.pow(Math.abs(Math.sin(ang * 3.5 + seed)), 0.75);
+            const droop = (1 - (vy + h / 2) / h) * 0.24 * (lobe - 0.78);
+            pos.setX(i, vx * lobe);
+            pos.setZ(i, vz * lobe);
+            pos.setY(i, vy - droop);
+          }
+        }
+      }
+      g.computeVertexNormals();
+      return g;
+    };
+
+    const tierConfigs = [
+      { y: 1.55, r: 2.05, h: 2.25 },
+      { y: 2.65, r: 1.72, h: 2.05 },
+      { y: 3.72, r: 1.38, h: 1.85 },
+      { y: 4.72, r: 1.02, h: 1.62 },
+      { y: 5.62, r: 0.64, h: 1.42 }
+    ];
+    const boughGeos = tierConfigs.map((tc, i) => makeBoughGeo(tc.r, tc.h, i * 1.1));
+    const snowGeos = tierConfigs.map((tc, i) => makeBoughGeo(tc.r * 0.78, tc.h * 0.36, i * 1.1 + 0.2));
 
     const treePositions = [];
-    for (let i = 0; i < 68; i++) {
-      const angle = (i / 68) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
-      const r = 21 + Math.random() * 24;
+    for (let i = 0; i < 74; i++) {
+      const angle = (i / 74) * Math.PI * 2 + (Math.random() - 0.5) * 0.08;
+      const r = 19.5 + Math.random() * 24;
       const x = Math.cos(angle) * r;
       const z = Math.sin(angle) * r;
-      // Keep approach corridor clear
       if (z > 6 && Math.abs(x - Math.sin(z * 0.14) * 1.6) < 6.8) continue;
-      treePositions.push({ x, z, scale: 0.72 + Math.random() * 0.85 });
+      treePositions.push({ x, z, scale: 0.68 + Math.random() * 0.92 });
     }
 
+    this.forestTrees = [];
     const group = new THREE.Group();
-    treePositions.forEach(({ x, z, scale }) => {
+    treePositions.forEach(({ x, z, scale }, idx) => {
       const t = new THREE.Group();
       const y = getSnowGroundHeight(x, z);
 
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 1.3, 6), trunkMat);
-      trunk.position.y = 0.65;
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.28, 1.8, 7), trunkMat);
+      trunk.position.y = 0.85;
       t.add(trunk);
 
-      const tiers = [
-        { y: 1.8, r: 1.8, h: 2.3 },
-        { y: 3.1, r: 1.4, h: 2.1 },
-        { y: 4.3, r: 0.95, h: 1.8 }
-      ];
-      tiers.forEach((tier) => {
-        const cone = new THREE.Mesh(new THREE.ConeGeometry(tier.r, tier.h, 7), pineMat);
-        cone.position.y = tier.y;
+      tierConfigs.forEach((tc, ti) => {
+        const cone = new THREE.Mesh(boughGeos[ti], pineMat);
+        cone.position.y = tc.y;
+        cone.rotation.y = ti * 0.55;
         cone.castShadow = true;
         t.add(cone);
 
-        const snowCap = new THREE.Mesh(new THREE.ConeGeometry(tier.r * 0.74, tier.h * 0.42, 7), snowMat);
-        snowCap.position.y = tier.y + tier.h * 0.31;
+        const snowCap = new THREE.Mesh(snowGeos[ti], snowMat);
+        snowCap.position.y = tc.y + tc.h * 0.34;
+        snowCap.rotation.y = ti * 0.55 + 0.12;
         t.add(snowCap);
       });
 
-      t.position.set(x, y - 0.08, z);
+      t.position.set(x, y - 0.12, z);
       t.scale.setScalar(scale);
       t.rotation.y = Math.random() * Math.PI * 2;
       group.add(t);
+      this.forestTrees.push({ mesh: t, phase: idx * 0.7 + x * 0.15, speed: 0.65 + (idx % 5) * 0.11, amp: 0.025 + (idx % 4) * 0.008 });
     });
     this.scene.add(group);
+
+    // Shooting star streak across the winter sky
+    const shootGeo = new THREE.BufferGeometry().setFromPoints([
+      new THREE.Vector3(0, 0, 0),
+      new THREE.Vector3(-8.5, 2.8, 0)
+    ]);
+    this.shootMat = new THREE.LineBasicMaterial({ color: 0xfff3cc, transparent: true, opacity: 0, fog: false });
+    this.shootingStar = new THREE.Line(shootGeo, this.shootMat);
+    this.scene.add(this.shootingStar);
+    this.shootTimer = 3.5;
+    this.shootActive = 0;
   }
 
   createSnowfall() {
@@ -713,6 +822,36 @@ export class SnowWorld {
       // Snow becomes visible softly as darkness lifts
       mat.opacity = cfg.opacity * THREE.MathUtils.clamp(0.18 * this.starStrength + this.worldLightFactor * 0.95, 0, 1);
     });
+
+    // Gentle wind sway on all snow-dusted forest pines
+    if (this.forestTrees) {
+      for (const ft of this.forestTrees) {
+        ft.mesh.rotation.z = Math.sin(this.time * ft.speed + ft.phase) * ft.amp;
+        ft.mesh.rotation.x = Math.cos(this.time * (ft.speed * 0.72) + ft.phase) * (ft.amp * 0.65);
+      }
+    }
+
+    // Occasional distant shooting star across the starry aurora
+    if (this.shootingStar && this.worldLightFactor > 0.35) {
+      this.shootTimer -= delta;
+      if (this.shootTimer <= 0 && this.shootActive <= 0) {
+        this.shootActive = 1.0;
+        this.shootStart = new THREE.Vector3(-42 + Math.random() * 24, 34 + Math.random() * 14, -64);
+        this.shootTimer = 7.5 + Math.random() * 6.0;
+      }
+      if (this.shootActive > 0) {
+        this.shootActive -= delta * 0.95;
+        const p = 1 - Math.max(0, this.shootActive);
+        this.shootingStar.position.set(
+          this.shootStart.x + p * 54,
+          this.shootStart.y - p * 18,
+          this.shootStart.z
+        );
+        this.shootMat.opacity = Math.sin(p * Math.PI) * 0.95 * this.worldLightFactor;
+      } else {
+        this.shootMat.opacity = 0;
+      }
+    }
 
     // Snow ground diamond glints
     const gc = this.glintGeo.attributes.color.array;
